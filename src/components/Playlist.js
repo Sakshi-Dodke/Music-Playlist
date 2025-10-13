@@ -25,7 +25,7 @@ function Playlist({ title, songs, deleteSong, reorderSongs, toggleFavorite, isFa
                     >
                       <SongItem
                         song={song}
-                         songId={song.id}  
+                        songId={song.id}
                         deleteSong={deleteSong}
                         toggleFavorite={toggleFavorite}
                         isFavorites={isFavorites}

@@ -3,33 +3,71 @@ import AddSongForm from "./components/AddSongForm";
 import Playlist from "./components/Playlist";
 import "./App.css";
 
-function App() {
-  // Load saved songs from localStorage or start with empty array
-  const [songs, setSongs] = useState(() => {
-    const saved = localStorage.getItem("playlist");
-    return saved ? JSON.parse(saved) : [];
-  });
+// Your deployed API URL
+const API_URL = "https://ajkepzzoje.execute-api.us-east-1.amazonaws.com/dev/songs";
 
+function App() {
+  const [songs, setSongs] = useState([]);
   const [showPlaylist, setShowPlaylist] = useState(false);
   const [showFavorites, setShowFavorites] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  // Save playlist to localStorage whenever songs change
+  // Initial fetch from DynamoDB
   useEffect(() => {
-    localStorage.setItem("playlist", JSON.stringify(songs));
-  }, [songs]);
+    const fetchSongs = async () => {
+      try {
+        const res = await fetch(API_URL);
+        const data = await res.json();
 
-  // Add new song with unique ID
-  const addSong = (song) => {
-    const newSong = { ...song, favorite: false, id: Date.now() };
-    setSongs([...songs, newSong]);
+        if (Array.isArray(data)) setSongs(data);
+        else if (data.Items && Array.isArray(data.Items)) setSongs(data.Items);
+        else setSongs([]);
+      } catch (err) {
+        console.error("Error fetching songs:", err);
+        setSongs([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchSongs();
+  }, []);
+
+  // Add song → save to DynamoDB
+  const addSong = async (song) => {
+    const newSong = { ...song, favorite: false, id: Date.now().toString() };
+
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newSong),
+      });
+
+      if (!res.ok) console.error("POST failed:", await res.text());
+      setSongs((prev) => [...prev, newSong]);
+    } catch (err) {
+      console.error("Error adding song:", err);
+      setSongs((prev) => [...prev, newSong]);
+    }
   };
 
- // Delete song by id
-const deleteSong = (id) => {
-  setSongs(songs.filter((song) => song.id !== id));
-};
+  // Remove song locally
+  const removeSong = (id) => {
+    setSongs((prev) => prev.filter((song) => song.id !== id));
+  };
 
-  // Reorder songs
+  // Toggle favorite locally
+  const toggleFavorite = (id) => {
+    setSongs((prev) =>
+      prev.map((song) =>
+        song.id === id ? { ...song, favorite: !song.favorite } : song
+      )
+    );
+  };
+
+  const sortedSongs = [...songs].sort((a, b) => b.favorite - a.favorite);
+
   const reorderSongs = (startIndex, endIndex) => {
     const newSongs = Array.from(songs);
     const [removed] = newSongs.splice(startIndex, 1);
@@ -37,14 +75,8 @@ const deleteSong = (id) => {
     setSongs(newSongs);
   };
 
- // Toggle favorite by id
-const toggleFavorite = (id) => {
-  setSongs(
-    songs.map((song) =>
-      song.id === id ? { ...song, favorite: !song.favorite } : song
-    )
-  );
-};
+  if (loading)
+    return <p style={{ textAlign: "center", marginTop: "50px" }}>Loading...</p>;
 
   return (
     <div className="app">
@@ -75,8 +107,8 @@ const toggleFavorite = (id) => {
       {showPlaylist && (
         <Playlist
           title="My Playlist"
-          songs={songs}
-          deleteSong={deleteSong}
+          songs={sortedSongs}
+          deleteSong={removeSong}
           reorderSongs={reorderSongs}
           toggleFavorite={toggleFavorite}
           isFavorites={false}
@@ -86,8 +118,8 @@ const toggleFavorite = (id) => {
       {showFavorites && (
         <Playlist
           title="My Favorites"
-          songs={songs.filter((s) => s.favorite)}
-          deleteSong={deleteSong}
+          songs={sortedSongs.filter((s) => s.favorite)}
+          deleteSong={removeSong}
           reorderSongs={reorderSongs}
           toggleFavorite={toggleFavorite}
           isFavorites={true}

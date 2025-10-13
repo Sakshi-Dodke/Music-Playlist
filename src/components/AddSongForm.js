@@ -8,7 +8,18 @@ function AddSongForm({ addSong }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!title || !artist) return;
-    addSong({ title, artist, link });
+
+    // Prepare the song object to match DynamoDB format
+    const newSong = {
+      id: Date.now().toString(), // unique ID
+      title,
+      artist,
+      link: link || "", // empty string if not provided
+      favorite: false, // default value
+    };
+
+    addSong(newSong);
+
     setTitle("");
     setArtist("");
     setLink("");
@@ -21,12 +32,14 @@ function AddSongForm({ addSong }) {
         placeholder="Song Title"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
+        required
       />
       <input
         type="text"
         placeholder="Artist"
         value={artist}
         onChange={(e) => setArtist(e.target.value)}
+        required
       />
       <input
         type="url"
